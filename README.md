@@ -2,12 +2,9 @@
 
 Полный MLOps-цикл: обучение нейросетевой модели кредитного скоринга,
 конвертация в ONNX, оптимизация, контейнеризация, оркестрация в Kubernetes,
-CI/CD, мониторинг и observability, мониторинг дрейфа данных и автоматическое
+CI/CD, мониторинг и observabilitн, мониторинг дрейфа данных и автоматическое
 переобучение.
 
-Проект по предмету «Автоматизация процессов доставки и развертывания моделей
-машинного обучения». Трек 2 «Автоматизация процессов доставки и развертывания
-моделей машинного обучения», итоговый проект.
 
 ---
 
@@ -20,12 +17,12 @@ PyTorch (нейросетевая модель) при ONNX, ONNX Runtime, quant
 ### Что сделано
 
 Реализована нейросетевая модель кредитного скоринга (20 входных признаков,
-выход — вероятность дефолта). Модель обучается на синтетической выборке из
+выход - вероятность дефолта). Модель обучается на синтетической выборке из
 100 000 записей, для воспроизводимости заданы фиксированные seed-значения.
 
 Выполнены три ключевые задачи подготовки модели:
 
-1. **Конвертация в ONNX.** Модель из PyTorch конвертируется в формат ONNX
+1. **Конвертация в ONNX.** Модель из PyTorch конертируется в формат ONNX
    командой `torch.onnx.export` (dynamic batch). Написан скрипт валидации,
    который сравнивает предсказания исходной модели и ONNX-версии на
    валидационной выборке. Корректность подтверждается малым значением
@@ -65,13 +62,13 @@ python scripts/model_training/benchmark.py
 
 ### Результаты
 
-- `models/trained/credit_default_nn.pt` — веса исходной модели;
-- `models/trained/metadata.json` — метрики качества и время обучения;
-- `models/onnx/credit_default_nn.onnx` — ONNX-модель (FP32);
-- `models/onnx/credit_default_nn_int8.onnx` — оптимизированная модель (INT8);
-- `models/onnx/conversion_validation.json` — проверка корректности конвертации;
-- `models/onnx/quantization_results.json` — метрики до/после оптимизации;
-- `models/onnx/benchmark_results.json` — результаты нагрузочного теста.
+- `models/trained/credit_default_nn.pt` - веса исходной модели;
+- `models/trained/metadata.json` - метрики качества и время обучения;
+- `models/onnx/credit_default_nn.onnx` - ONNX-модель (FP32);
+- `models/onnx/credit_default_nn_int8.onnx` - оптимизированная модель (INT8);
+- `models/onnx/conversion_validation.json` - проверка корректности конвертации;
+- `models/onnx/quantization_results.json` - метрики до/после оптимизации;
+- `models/onnx/benchmark_results.json` - результаты нагрузочного теста.
 
 Для подачи предсказаний написан FastAPI-сервис `api/app.py` с эндпоинтами
 `/predict`, `/health`, `/metrics` (метрики в формате Prometheus). Сервис
@@ -81,7 +78,7 @@ python scripts/model_training/benchmark.py
 
 ## 2. Cloud Infrastructure as Code
 
-Инфраструктура описывается на Terraform под Yandex Cloud. Реализована модульная
+Инфраструктура описывается на Terraform поl Yandex Cloud. Реализована модульная
 структура:
 
 ```
@@ -130,10 +127,10 @@ terraform apply
 В `deployment/docker/Dockerfile` реализована многостадийная сборка образа
 API-сервиса:
 
-- stage `builder` — установка Python-зависимостей;
-- stage `dvc` — установка git и DVC с поддержкой S3, при Pull данных и
+- stage `builder` - установка Python-зависимостей;
+- stage `dvc` - установка git и DVC с поддержкой S3, при Pull данных и
   моделей из DVC-хранилища;
-- stage `final` — минимальный runtime-образ: копируются только зависимости,
+- stage `final` - минимальный runtime-образ: копируются только зависимости,
   модели и код API, задана healthcheck и команда запуска uvicorn на порту
   8000.
 
@@ -144,14 +141,14 @@ API-сервиса:
 
 Манифесты приложения в `deployment/kubernetes/app/`:
 
-- `deployment.yaml` — Deployment со стратегией RollingUpdate, заданными
+- `deployment.yaml` - Deployment со стртегией RollingUpdate, заданными
   ограничениями resources, liveness/readiness-пробами и
   HorizontalPodAutoscaler (от 3 до 10 подов по загрузке CPU);
-- `service-ingress.yaml` — Service (ClusterIP) и Ingress с TLS для внешнего
+- `service-ingress.yaml` - Service (ClusterIP) и Ingress с TLS для внешнего
   доступа к API;
-- `configmap.yaml` — некритичная конфигурация (число фичей, уровень логирования,
+- `configmap.yaml` - некритичная конфигурация (число фичей, уровень логирования,
   порог дрейфа);
-- `secret.yaml` — критичная конфигурация (путь к модели).
+- `secret.yaml` - критичная конфигурация (путь к модели).
 
 Деплой в кластер:
 
@@ -179,10 +176,10 @@ API-сервиса:
 
 ### Стратегии развертывания
 
-- **canary-release.yml** — Canary-релиз: развертывается отдельный canary-
+- **canary-release.yml** - Canary-релиз: развертывается отдельный canary-
   Deployment, на него направляется часть трафика через Istio VirtualService,
   затем трафик переключается на новую версию полностью.
-- **rollback.yml** — механизм автоматического отката к предыдущей версии
+- **rollback.yml** - механизм автоматического отката к предыдущей версии
   образа, удаление canary-ресурсов и возврат трафика на стабильную версию.
 
 ---
@@ -204,7 +201,7 @@ API-сервиса:
 
 Настроено централизованное логирование через Loki: конфигурация в
 `monitoring/loki/loki-config.yaml`, развёртывание Loki вместе с Prometheus
-и Grafana в кластере описано в
+и Grafana в кластере описно в
 `deployment/kubernetes/monitoring/monitoring-stack.yaml`.
 
 ### Алертинг
@@ -229,8 +226,8 @@ API-сервиса:
 
 Артефакты:
 
-- `monitoring/reports/drift_report.html` — интерактивный отчёт;
-- `monitoring/reports/drift_summary.json` — доля дрейфующих признаков,
+- `monitoring/reports/drift_report.html` - интерактивный отчёт;
+- `monitoring/reports/drift_summary.json` - доля дрейфующих признаков,
   флаг дрейфа и используемый порог.
 
 Запуск:
