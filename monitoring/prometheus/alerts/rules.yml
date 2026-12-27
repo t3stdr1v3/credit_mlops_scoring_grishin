@@ -1,0 +1,49 @@
+# Алерты Prometheus (Alertmanager)
+groups:
+  - name: credit-scoring-alerts
+    rules:
+      # Доступность API
+      - alert: ApiDown
+        expr: up{job="credit-scoring-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API кредитного скоринга недоступен"
+          runbook: "https://example.com/runbooks/api-down"
+
+      # Высокая задержка инференса
+      - alert: HighInferenceLatency
+        expr: histogram_quantile(0.95, sum(rate(scoring_request_duration_seconds_bucket[5m])) by (le)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 латентность инференса > 500мс"
+
+      # Резкий рост предсказаний (подозрительный трафик)
+      - alert: TrafficAnomaly
+        expr: rate(scoring_predictions_total[5m]) > 100 * rate(scoring_predictions_total[1h])
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Аномальный рост числа скоринговых запросов"
+
+      # Высокая загрузка CPU на нодах
+      - alert: HighNodeCPU
+        expr: (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) by (instance)) > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Загрузка CPU ноды выше 85%"
+
+      # Дрейф данных (из метрик Evidently)
+      - alert: DataDriftDetected
+        expr: evidently_drift_score > 0.5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Обнаружен data drift — требуется переобучение"

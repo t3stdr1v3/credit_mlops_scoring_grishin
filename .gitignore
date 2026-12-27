@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Модели, данные и артефакты (версионируются через DVC, не в git)
+models/trained/*.pt
+models/trained/*.pkl
+models/onnx/*.onnx
+models/onnx/*.json
+data/processed/*.csv
+*.html
+monitoring/reports/
+
+# DVC
+.dvc/tmp/
+data/.dvc-cache/
+
+# Terraform state (в remote S3, локально не храним)
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+*.tfvars
+
+# K8s / секреты
+*.kubeconfig
+kubeconfig
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Логи
+*.log
+logs/

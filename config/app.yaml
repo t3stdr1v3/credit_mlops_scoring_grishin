@@ -1,0 +1,10 @@
+# Конфигурация приложения (копируется в Docker как config/)
+N_FEATURES: 20
+LOG_LEVEL: info
+# Порог на выходе модели, по которому решение "дефолт"
+DEFAULT_THRESHOLD: 0.5
+# Онлайн-инференс: используем OPTIMIZED ONNX (int8) для скорости
+MODEL_PATH: models/onnx/credit_default_nn_int8.onnx
+# Мониторинг
+PROMETHEUS_ENABLED: true
+DRIFT_THRESHOLD: 0.5

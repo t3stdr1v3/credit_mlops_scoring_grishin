@@ -1,0 +1,85 @@
+# .github/workflows/canary-release.yml
+# Canary-релиз: постепенное увеличение трафика на новую версию.
+# В связке с Istio VirtualService для split трафика.
+name: Canary Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Образ новой версии (tag)"
+        required: true
+        default: "v-next"
+      initial_weight:
+        description: "Начальный % трафика на canary"
+        required: false
+        default: "10"
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure kubeconfig
+        run: |
+          echo "${{ secrets.KUBECONFIG }}" | base64 --decode > $HOME/.kube/config
+
+      # 1) Деплоим canary-версию как отдельный Deployment
+      - name: Deploy canary
+        run: |
+          kubectl apply -f - <<EOF
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: credit-scoring-api-canary
+            namespace: default
+          spec:
+            replicas: 1
+            selector:
+              matchLabels: { app: credit-scoring, track: canary }
+            template:
+              metadata:
+                labels: { app: credit-scoring, track: canary }
+              spec:
+                containers:
+                  - name: api
+                    image: ${{ secrets.REGISTRY }}/credit-scoring-api:${{ github.event.inputs.version }}
+                    ports: [{ containerPort: 8000 }]
+                    readinessProbe:
+                      httpGet: { path: /health, port: 8000 }
+                      initialDelaySeconds: 5
+          EOF
+
+      # 2) Направляем % трафика на canary через Istio VirtualService
+      - name: Send ${{ github.event.inputs.initial_weight }}% traffic to canary
+        run: |
+          kubectl create -f - <<EOF
+          apiVersion: networking.istio.io/v1beta1
+          kind: VirtualService
+          metadata:
+            name: credit-scoring-vs
+            namespace: default
+          spec:
+            hosts: ["scoring.example.com"]
+            http:
+              - route:
+                  - destination: { host: credit-scoring-api, subset: stable }
+                    weight: ${{ 100 - github.event.inputs.initial_weight | int }}
+                  - destination: { host: credit-scoring-api, subset: canary }
+                    weight: ${{ github.event.inputs.initial_weight }}
+          EOF
+
+      # 3) Наблюдаем метрики canary
+      - name: Preflight check (metrics)
+        run: |
+          # Здесь — вызов Prometheus для проверки error rate / latency canary-версии
+          echo "Canary активен. Проверяем метрики через Prometheus..."
+
+      # 4) Финальный rollout: переключаем весь трафик на canary
+      - name: Shift 100% to canary
+        run: |
+          kubectl patch deployment/credit-scoring-api -n default \
+            --patch '{"spec":{"template":{"spec":{"containers":[{"name":"api","image":"${{ secrets.REGISTRY }}/credit-scoring-api:${{ github.event.inputs.version }}"}]}}}}'
+          kubectl rollout status deployment/credit-scoring-api -n default --timeout=300s

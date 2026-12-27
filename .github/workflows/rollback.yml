@@ -1,0 +1,42 @@
+# .github/workflows/rollback.yml
+# Механизм автоматического rollback при проблемах (по воркфлоу-диспатчу
+# или вручную из CI). Откатывает deployment к предыдущей версии.
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Причина отката"
+        required: false
+        default: "manual"
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure kubeconfig
+        run: |
+          echo "${{ secrets.KUBECONFIG }}" | base64 --decode > $HOME/.kube/config
+
+      - name: Undo last rollout
+        run: |
+          kubectl rollout undo deployment/credit-scoring-api -n default
+
+      - name: Wait for stable rollout
+        run: |
+          kubectl rollout status deployment/credit-scoring-api -n default --timeout=300s
+
+      - name: Remove canary if present
+        run: |
+          kubectl delete deployment/credit-scoring-api-canary -n default --ignore-not-found=true
+
+      - name: Set traffic back to stable
+        run: |
+          kubectl delete virtualservice credit-scoring-vs -n default --ignore-not-found=true || true
+
+      - name: Notify
+        run: |
+          echo "Rollback завершён. Причина: ${{ github.event.inputs.reason }}"

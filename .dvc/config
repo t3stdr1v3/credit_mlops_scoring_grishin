@@ -1,0 +1,15 @@
+# Удалённое хранилище DVC — настраивается под конкретное облако
+# Пример для S3-совместимого Object Storage (Yandex Cloud):
+#   dvc remote add -d storage s3://<bucket>/dvc-store
+#   dvc remote modify storage endpointurl https://storage.yandexcloud.net
+#   dvc remote modify storage access_key_id $AWS_ACCESS_KEY_ID
+#   dvc remote modify storage secret_access_key $AWS_SECRET_ACCESS_KEY
+[core]
+    remote = storage
+
+['remote "storage"']
+    url = s3://credit-scoring-dvc/dvc-store
+    endpointurl = https://storage.yandexcloud.net
+
+[data]
+    cache = data/.dvc-cache

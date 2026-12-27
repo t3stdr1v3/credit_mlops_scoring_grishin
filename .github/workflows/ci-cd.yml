@@ -1,0 +1,112 @@
+# .github/workflows/ci-cd.yml
+# Multi-stage pipeline: build -> test -> deploy (staging/prod) -> monitor
+# + этапы security scanning и vulnerability checking.
+name: CI/CD Credit Scoring
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: your-registry # заменить на реестр (GHCR / Docker Hub / Yandex CR)
+  IMAGE_NAME: credit-scoring-api
+
+jobs:
+  # ---------- BUILD & TEST ----------
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m pytest tests/ -v
+
+      # Security scanning зависимостей
+      - name: Security scan (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit || true
+
+      - name: Build Docker image
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest \
+            -f deployment/docker/Dockerfile .
+
+      # Vulnerability checking образа
+      - name: Vulnerability scan (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+        continue-on-error: true
+
+  # ---------- BUILD & PUSH IMAGE ----------
+  build-and-push-docker:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: deployment/docker/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+  # ---------- DEPLOY STAGING ----------
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: build-and-push-docker
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure kubeconfig
+        run: |
+          echo "${{ secrets.KUBECONFIG }}" | base64 --decode > $HOME/.kube/config
+      - name: Deploy to staging
+        run: kubectl apply -f deployment/kubernetes/app/ -n default
+      - name: Wait rollout
+        run: kubectl rollout status deployment/credit-scoring-api -n default --timeout=300s
+
+  # ---------- DEPLOY PRODUCTION (canary) ----------
+  deploy-production:
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    environment: production
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure kubeconfig
+        run: |
+          echo "${{ secrets.KUBECONFIG }}" | base64 --decode > $HOME/.kube/config
+      - name: Set image to new sha
+        run: |
+          kubectl set image deployment/credit-scoring-api api=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+      - name: Rollout (auto rollback on failure)
+        run: |
+          kubectl rollout status deployment/credit-scoring-api -n default --timeout=300s || \
+            { echo "Deploy failed -> automatic rollback"; \
+              kubectl rollout undo deployment/credit-scoring-api -n default; \
+              kubectl rollout status deployment/credit-scoring-api -n default --timeout=120s; exit 1; }

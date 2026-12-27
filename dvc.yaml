@@ -1,0 +1,16 @@
+# DVC-конфигурация: данные и модели версионируются и хранятся удалённо
+stages:
+  train:
+    cmd: python scripts/model_training/train_nn.py
+    deps:
+      - data/processed/train.csv
+    outs:
+      - models/trained/credit_default_nn.pt
+      - models/trained/metadata.json
+  convert:
+    cmd: python scripts/model_training/onnx_conversion.py
+    deps:
+      - models/trained/credit_default_nn.pt
+    outs:
+      - models/onnx/credit_default_nn.onnx
+      - models/onnx/conversion_validation.json

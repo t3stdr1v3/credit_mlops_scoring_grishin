@@ -1,0 +1,11 @@
+# ConfigMap: некритичная конфигурация
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: credit-scoring-config
+  namespace: default
+data:
+  N_FEATURES: "20"
+  LOG_LEVEL: "info"
+  PROMETHEUS_ENABLED: "true"
+  DRIFT_THRESHOLD: "0.5"
